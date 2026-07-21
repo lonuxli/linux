@@ -164,6 +164,20 @@ xfs_qm_dquot_logitem_push(
 	}
 
 	/*
+	 * A NULL buffer means that the dquot was dirtied after the filesystem
+	 * was shut down and before the transaction could commit, so no buffer
+	 * was ever attached.  There is nothing to flush, and we must not
+	 * dereference bp.  The shutdown will abort the item from the AIL; tell
+	 * the AIL to push the log so that happens sooner rather than blocking
+	 * forward progress.
+	 */
+	if (!bp) {
+		xfs_dqfunlock(dqp);
+		rval = XFS_ITEM_PINNED;
+		goto out_relock_ail;
+	}
+
+	/*
 	 * dqflush completes dqflock on error, and the delwri ioend does it on
 	 * success.
 	 */
